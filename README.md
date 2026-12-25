@@ -1,5 +1,7 @@
 # Dellivery NDR Rescue
 
+**Live Deployment:** https://dellivery-ndr-rescue-iuej.onrender.com/ (Landing: `/` · Chat: `/chat` · Ops: `/ops` · Health: `/health`)
+
 AI agent that reaches customers after a failed COD delivery attempt, resolves the issue on chat in **English, Hinglish, Hindi (Devanagari), or Tamil (Tamil script)**, and writes the confirmed outcome back to the Dellivery TMS **idempotently** without double-booking.
 
 ## FDE Field Notes: What Broke in the Real Sandbox (and How We Fixed It)
@@ -168,5 +170,5 @@ Saved outputs: [`eval/sample_report.json`](eval/sample_report.json), [`eval/hard
 - **SQLite single-service pilot**: Fine for pilot & eval; migrate to Postgres before scaling to 2,000 concurrent brands.
 - **Local `docker build`**: Not executed in this environment (`docker` is not installed on `PATH`).
 - **Interactive Chrome browser QA**: Browser subagent could not connect (Chrome remote debugging disabled); `/ops` and `/chat` were verified via `pytest` and live HTTP smoke checks.
-- **Live Gemini `--use-llm` eval**: Not executed against the paid Gemini endpoint; Gemini JSON parsing, header auth, PII masking, INR cost logging, and LLM-down fallback were verified with `httpx.MockTransport` in `pytest`.
-- **Public URL redeploy**: No GitHub remote or deployed URL is configured in this workspace yet; 5 live conversations were executed against the real TMS sandbox via the local FastAPI `/api/eval/*` endpoints.
+- **Live Gemini `--use-llm` eval**: Not executed across the full 348-case batch (rules handled all 348 cases at ₹0.00/rescue). A live `gemini-3.5-flash-lite` JSON classification probe passed (`intent='prepaid'`, `confidence=0.95`), and error/timeout fallback is verified via mocks in `pytest`.
+- **Live public URL**: Deployed and verified at `https://dellivery-ndr-rescue-iuej.onrender.com/` (all 5 reason codes across EN/Hinglish/HI/TA, invalid pincode rejection, `PREPAID_PENDING`, `RTO_CONFIRMED`, abuse/discount/Sunday 0-write checks, `STOP` cross-shipment suppression, and `/ops` `401` Basic Auth passed live). Note: Render Free has no persistent disk and sleeps after 15 min without a keep-awake ping.
