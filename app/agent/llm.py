@@ -14,9 +14,9 @@ from app.safety.pii import PIIMasker
 
 logger = logging.getLogger(__name__)
 
-# Conservative Gemini 2.5 Flash approximate pricing (USD per 1M tokens) -> INR
-_INPUT_USD_PER_1M = 0.30
-_OUTPUT_USD_PER_1M = 2.50
+# Approximate pricing (USD per 1M tokens) -> INR for Flash-Lite classifier
+_INPUT_USD_PER_1M = 0.10
+_OUTPUT_USD_PER_1M = 0.40
 _USD_TO_INR = 86.0
 
 AllowedIntent = Literal[

@@ -84,7 +84,7 @@ Set `DEMO_DROP_ONE_WRITE_RESPONSE=1` to deliberately drop the response to the **
 | `TMS_API_KEY` | `""` | Default Bearer key for polling/demo |
 | `LLM_PROVIDER` | `gemini` | LLM classifier provider |
 | `LLM_API_KEY` | `""` | Gemini API key (optional; rules still handle clear replies) |
-| `LLM_MODEL` | `gemini-2.5-flash` | Gemini model ID |
+| `LLM_MODEL` | `gemini-3.5-flash-lite` | Gemini model ID |
 | `ENABLE_EVAL_HOOKS` | `0` | Set `1` to mount `/api/eval/*` (absent when `0`) |
 | `ENABLE_BACKGROUND_WORKERS` | `0` | Set `1` to run polling + reminder + pending-write retry loop |
 | `OPS_CONSOLE_PASSWORD` | `""` | Password for HTTP Basic Auth on `/ops` & `/api/ops/*` |

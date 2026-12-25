@@ -21,7 +21,7 @@ class Settings(BaseSettings):
 
     llm_provider: str = "gemini"
     llm_api_key: str = ""
-    llm_model: str = "gemini-2.5-flash"
+    llm_model: str = "gemini-3.5-flash-lite"
 
     enable_eval_hooks: bool = False
     eval_message_deadline_seconds: float = 24.0
