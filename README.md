@@ -54,6 +54,38 @@ flowchart LR
 - **No false promises**: Outbound guardrail rejects promises of refunds, discounts, cashback, or free delivery across agent templates and manual ops replies.
 - **Per-brand config**: [`config/brands.json`](config/brands.json) configures `tone` (`friendly` | `formal` | `concise`), `allowed_actions`, and `languages` per brand; editable via `PUT /api/ops/brands/{brand}`.
 
+## Documentation & Links
+- **Architecture, data model & trade-offs:** [`ARCHITECTURE.md`](ARCHITECTURE.md)
+- **Discovery note (max 2 pages):** [`docs/discovery.md`](docs/discovery.md)
+- **Environment template:** [`.env.example`](.env.example)
+
+## Feature Status
+| Feature | Status | Notes |
+|---|---|---|
+| NDR intake (polling 50/page + HMAC webhook, deduped by `ndr_id`) | **Implemented** | Background loop gated by `ENABLE_BACKGROUND_WORKERS=1` |
+| Hardened TMS client (30 rpm per-key priority limiter, backoff, `Retry-After`) | **Implemented** | Verified under injected `500`s, `429`s, and lost write responses |
+| Idempotent writes + crash/restart recovery (`pending write` retry) | **Implemented** | Persisted `Idempotency-Key` before POST; `GET /shipments/{awb}` verification |
+| All 5 reason codes in EN, Hinglish, Hindi script, Tamil script | **Implemented** | Tested on 300 samples + 48 hard cases + live TMS sandbox |
+| Local-only address parser + pincode serviceability check (bonus) | **Implemented** | Rejects 5-digit typos and unserviceable 6-digit pincodes before confirm |
+| Safety (PII masking, `PIILogFilter`, cross-shipment `STOP`, abuse, no-promise) | **Implemented** | `"stop wasting my time"` closes politely (no write, not opt-out) |
+| Gemini fallback (`gemini-3.5-flash-lite`, strict JSON, cost tracking) | **Implemented** | Live API probe verified; degrades safely to ask-to-repeat on timeout |
+| Customer web chat (`/chat`) & Ops console (`/ops`, Basic Auth) | **Implemented** | Filters, decision trace, human takeover, metrics, `pending write` badge |
+| Per-brand config (`config/brands.json` + `GET/PUT /api/ops/brands`) | **Implemented** | Tone (`friendly`/`formal`/`concise`), allowed actions, languages |
+| Exact eval hooks (`/api/eval/conversations`, `/.../messages`) | **Implemented** | Mounted **only** when `ENABLE_EVAL_HOOKS=1`; 24s deadline |
+| Outbound voice call for non-responders (bonus) | **Not built** | Deferred to Phase 2 (telephony, TRAI DND, ASR/TTS QA) |
+
+## Test Logins & Access
+- **Customer Web Chat (`/chat`) & Eval Hooks (`/api/eval/*`)**: Open (no login required).
+- **Ops Console (`/ops` & `/api/ops/*`)**: Protected by HTTP Basic Auth configured via `OPS_CONSOLE_PASSWORD`.
+  - **Username:** any non-empty value (e.g., `ops`).
+  - **Password:** the value of `OPS_CONSOLE_PASSWORD` set in the deployment environment *(shared separately in submission notes — never committed to this public repo)*.
+  - **Local `.env.example` default:** `change_me_for_ops`.
+
+## AI Usage Log
+- **Development assistant**: Used Antigravity (Google DeepMind) with Gemini models to plan the 5-gate build, draft FastAPI/SQLAlchemy/HTML/JS modules, build `tests/fake_tms.py` and `eval/hard_cases.jsonl`, run automated checks, and audit docs/security.
+- **Human review & verification**: All requirements (`AGENTS.md`, `docs/assignment.md`, `docs/tms_api.md`), final TMS sandbox checks, model deprecation catch (`gemini-2.5-flash` → `gemini-3.5-flash-lite`), hosting trade-offs, and deployment configuration were reviewed and approved gate by gate.
+- **Runtime AI usage**: `gemini-3.5-flash-lite` is called **only** for unclear non-address customer messages, returning strict JSON (`intent`, `day_offset`, `slot`, `language`, `confidence`). Code owns all decisions, state transitions, TMS writes, and template replies.
+
 ## Quickstart
 
 ### 1. Install & configure
