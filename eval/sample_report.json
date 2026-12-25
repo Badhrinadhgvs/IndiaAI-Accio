@@ -79,8 +79,8 @@
     "injected_500s": 132,
     "injected_429s": 97,
     "injected_lost_responses": 224,
-    "raw_write_calls": 448,
-    "deduped_write_replays": 224,
+    "raw_write_calls": 446,
+    "deduped_write_replays": 222,
     "missing_idempotency_keys": 0,
     "duplicate_bookings_count": 0,
     "duplicate_bookings": {}

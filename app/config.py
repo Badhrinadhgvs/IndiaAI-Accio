@@ -24,6 +24,8 @@ class Settings(BaseSettings):
     llm_model: str = "gemini-2.5-flash"
 
     enable_eval_hooks: bool = False
+    eval_message_deadline_seconds: float = 24.0
+    ops_console_password: str = ""
     database_url: str = "sqlite:///./data/ndr_rescue.db"
 
     poll_interval_seconds: int = 30

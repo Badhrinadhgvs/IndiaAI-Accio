@@ -1,12 +1,16 @@
 from __future__ import annotations
 
+import asyncio
+
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from app.agent.orchestrator import handle_message, start_conversation
+from app.agent.orchestrator import _add_message, _add_timeline, handle_message, start_conversation
+from app.agent.templates import render
 from app.config import get_settings, tenant_id_from_key
 from app.db import get_db
+from app.models import Conversation
 from app.tms.client import TMSClient
 
 router = APIRouter(prefix="/api/eval", tags=["eval"])
@@ -67,8 +71,26 @@ async def post_eval_message(
     db: Session = Depends(get_db),
 ) -> SendMessageResponse:
     _require_eval_enabled()
+    deadline = max(1.0, min(24.0, get_settings().eval_message_deadline_seconds))
     try:
-        replies = await handle_message(db, conversation_id, body.text)
+        replies = await asyncio.wait_for(
+            handle_message(db, conversation_id, body.text),
+            timeout=deadline,
+        )
+    except asyncio.TimeoutError:
+        conv = db.query(Conversation).filter(Conversation.id == conversation_id).first()
+        if conv is not None:
+            conv.state = "handed_to_ops"
+            msg = render("delayed_handoff", conv.language or "en", awb=conv.awb)
+            _add_message(db, conv, "agent", msg)
+            _add_timeline(
+                db, conv.shipment_id, conv.id, conv.awb,
+                "handed_to_ops", "Eval message deadline reached; handed to ops",
+                {"deadline_seconds": deadline},
+            )
+            db.commit()
+            return SendMessageResponse(messages=[EvalMessageText(text=msg)])
+        raise HTTPException(status_code=504, detail="Request timed out; handed to ops")
     except KeyError:
         raise HTTPException(status_code=404, detail="Conversation not found")
     return SendMessageResponse(messages=[EvalMessageText(text=m) for m in replies])

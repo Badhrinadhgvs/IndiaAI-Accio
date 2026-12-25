@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.agent.orchestrator import (
     OPEN_STATES,
     _add_timeline,
+    retry_pending_writes,
     send_one_reminder,
     start_conversation,
     upsert_shipment_from_ndr,
@@ -163,6 +164,7 @@ async def background_poll_loop(stop_event: asyncio.Event) -> None:
         db = SessionLocal()
         try:
             await poll_once(db, client)
+            await retry_pending_writes(db, client_factory=lambda _k: client)
             run_reminder_sweep(db)
         except Exception as exc:
             logger.warning("Background worker error: %s", type(exc).__name__)

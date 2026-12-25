@@ -96,13 +96,16 @@
 
     if (data.write_attempts.length) {
       el("writesArea").innerHTML = `<table><thead><tr><th>Action</th><th>Key</th><th>Status</th><th>Tries</th></tr></thead><tbody>` +
-        data.write_attempts.map((w) => `
+        data.write_attempts.map((w) => {
+          const label = w.status === "pending" ? "pending write" : w.status;
+          return `
           <tr>
             <td>${esc(w.action)}</td>
             <td><code>${esc(w.idempotency_key_prefix)}</code></td>
-            <td>${esc(w.status)} (${w.http_status ?? "-"})</td>
+            <td><span class="badge ${w.status === "pending" ? "handed_to_ops" : esc(w.status)}">${esc(label)}</span> (${w.http_status ?? "-"})</td>
             <td>${w.attempts}</td>
-          </tr>`).join("") + `</tbody></table>`;
+          </tr>`;
+        }).join("") + `</tbody></table>`;
     } else {
       el("writesArea").innerHTML = `<span style="color:var(--muted);">No TMS writes for this shipment.</span>`;
     }

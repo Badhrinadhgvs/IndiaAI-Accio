@@ -11,12 +11,13 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.agent.orchestrator import _add_message, _add_timeline, handle_message, start_conversation
+from app.api.auth import require_ops_auth
 from app.config import get_settings, load_all_brand_configs, save_brand_config, tenant_id_from_key
 from app.db import get_db
 from app.models import Conversation, LLMUsage, Message, Shipment, TimelineEvent, WriteAttempt
 from app.safety.guardrails import has_forbidden_promise
 
-router = APIRouter(prefix="/api/ops", tags=["ops"])
+router = APIRouter(prefix="/api/ops", tags=["ops"], dependencies=[Depends(require_ops_auth)])
 
 
 class OpsReplyRequest(BaseModel):
@@ -252,6 +253,7 @@ def get_ops_metrics(db: Session = Depends(get_db)) -> dict[str, Any]:
 
     llm_rows = db.query(LLMUsage).all()
     total_cost_inr = sum(r.cost_inr for r in llm_rows)
+    pending_writes = db.query(WriteAttempt).filter(WriteAttempt.status == "pending").count()
 
     return {
         "total_conversations": len(convs),
@@ -264,6 +266,7 @@ def get_ops_metrics(db: Session = Depends(get_db)) -> dict[str, Any]:
         "closed_abuse": closed_abuse,
         "handed_to_ops": handed_to_ops,
         "human_takeover_active": human_takeover_active,
+        "pending_writes": pending_writes,
         "median_time_to_resolve_seconds": round(statistics.median(durations), 1) if durations else 0.0,
         "avg_time_to_resolve_seconds": round(statistics.mean(durations), 1) if durations else 0.0,
         "llm_calls": len(llm_rows),

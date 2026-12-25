@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import re
 import uuid
 from datetime import date, datetime
 from typing import Any, Callable
@@ -43,6 +44,11 @@ _known_phones_mem: dict[str, list[str]] = {}
 
 ALL_ACTIONS = ("reattempt", "address_update", "prepaid", "rto")
 OPEN_STATES = ("new", "active", "awaiting_confirmation", "awaiting_pincode")
+MAX_CUSTOMER_TEXT_LEN = 1000
+_ALLOWED_SCRIPT_CHAR_RE = re.compile(r"[A-Za-z0-9\u0900-\u097F\u0B80-\u0BFF]")
+_UNEXPECTED_SCRIPT_RE = re.compile(
+    r"[\u0400-\u04FF\u0600-\u06FF\u0590-\u05FF\u3040-\u30FF\u4E00-\u9FFF\uAC00-\uD7AF]"
+)
 
 
 def get_conversation_lock(conversation_id: str) -> asyncio.Lock:
@@ -397,7 +403,7 @@ async def _execute_tms_write(
             db.commit()
             return True, check
 
-    attempt.status = "failed"
+    attempt.status = "pending" if res.ambiguous or (res.status_code in (None, 429, 500, 502, 503, 504)) else "failed"
     attempt.error_message = res.error
     _add_timeline(
         db,
@@ -405,11 +411,74 @@ async def _execute_tms_write(
         conv.id,
         conv.awb,
         "tms_write_result",
-        f"TMS {action} failed/unverified ({res.error})",
-        {"action": action, "error": res.error, "attempts": res.attempts, "idempotency_key_prefix": idem_key[:12]},
+        f"TMS {action} pending write ({res.error})" if attempt.status == "pending" else f"TMS {action} failed ({res.error})",
+        {"action": action, "status": attempt.status, "error": res.error, "attempts": res.attempts, "idempotency_key_prefix": idem_key[:12]},
     )
     db.commit()
     return False, res
+
+
+async def retry_pending_writes(
+    db: Session,
+    client_factory: Callable[[str | None], TMSClient] | None = None,
+    limit: int = 20,
+) -> dict[str, int]:
+    """Retry persisted pending WriteAttempt rows reusing their exact Idempotency-Key."""
+    pending = (
+        db.query(WriteAttempt)
+        .filter(WriteAttempt.status == "pending")
+        .order_by(WriteAttempt.updated_at.asc())
+        .limit(limit)
+        .all()
+    )
+    succeeded = 0
+    still_pending = 0
+    for attempt in pending:
+        conv = (
+            db.query(Conversation).filter(Conversation.id == attempt.conversation_id).first()
+            if attempt.conversation_id
+            else None
+        )
+        if conv is None:
+            continue
+        payload = json.loads(attempt.payload_json) if attempt.payload_json else {}
+        api_key = get_eval_api_key(conv.id)
+        client = (client_factory or (lambda k: TMSClient(api_key=k)))(api_key)
+
+        # First check GET /v1/shipments/{awb} in case an earlier attempt already landed.
+        check = await client.get_shipment(attempt.awb)
+        if check.ok and isinstance(check.data, dict) and _verify_write_in_shipment(attempt.action, check.data, payload):
+            attempt.status = "succeeded"
+            attempt.response_json = json_dumps(check.data)
+            if attempt.action == "reattempt":
+                conv.reattempt_committed = True
+            conv.state = "opted_out" if attempt.action == "opt_out" else "resolved"
+            conv.outcome_action = attempt.action
+            conv.resolved_at = utcnow()
+            conv.pending_action = None
+            conv.pending_payload_json = None
+            _add_timeline(
+                db, conv.shipment_id, conv.id, conv.awb,
+                "tms_write_result", f"Pending {attempt.action} verified via GET /shipments",
+                {"action": attempt.action, "idempotency_key_prefix": attempt.idempotency_key[:12]},
+            )
+            db.commit()
+            succeeded += 1
+            continue
+
+        ok, _res = await _execute_tms_write(db, conv, attempt.action, payload, client)
+        if ok:
+            if conv.state == "handed_to_ops":
+                conv.state = "opted_out" if attempt.action == "opt_out" else "resolved"
+                conv.outcome_action = attempt.action
+                conv.resolved_at = utcnow()
+                conv.pending_action = None
+                conv.pending_payload_json = None
+                db.commit()
+            succeeded += 1
+        else:
+            still_pending += 1
+    return {"retried": len(pending), "succeeded": succeeded, "still_pending": still_pending}
 
 
 async def _check_pincode_serviceable(
@@ -531,8 +600,10 @@ async def handle_message(
             db.commit()
             return [reply_text]
 
-        # Record inbound message (masked in timeline summary; raw kept only in conversation store)
-        _add_message(db, conv, "customer", text)
+        # Record inbound message (truncated to safe bound; never logged raw)
+        raw_text = (text or "").strip()
+        stored_text = raw_text[:MAX_CUSTOMER_TEXT_LEN] + ("…" if len(raw_text) > MAX_CUSTOMER_TEXT_LEN else "")
+        _add_message(db, conv, "customer", stored_text)
 
         # Opted-out conversations are strictly silent forever
         if conv.state == "opted_out" or is_phone_opted_out(db, conv.tenant_id, shipment.customer_phone_hash):
@@ -557,9 +628,33 @@ async def handle_message(
             db.commit()
             return []
 
+        # Safe guards for empty, oversized, emoji-only, or unexpected-script inputs (zero TMS writes)
+        if not raw_text:
+            _add_timeline(
+                db, shipment.id, conv.id, conv.awb,
+                "rule_applied", "Empty input safely ignored", {},
+            )
+            return reply_and_commit(render("ask_repeat", conv.language, tone=tone, awb=conv.awb, dates=_dates_str(now_fn)))
+
+        if len(raw_text) > MAX_CUSTOMER_TEXT_LEN:
+            _add_timeline(
+                db, shipment.id, conv.id, conv.awb,
+                "rule_applied", "Oversized input rejected safely", {"length": len(raw_text)},
+            )
+            return reply_and_commit(render("ask_repeat", conv.language, tone=tone, awb=conv.awb, dates=_dates_str(now_fn)))
+
+        if not _ALLOWED_SCRIPT_CHAR_RE.search(raw_text) or (
+            _UNEXPECTED_SCRIPT_RE.search(raw_text) and not re.search(r"[A-Za-z\u0900-\u097F\u0B80-\u0BFF]", raw_text)
+        ):
+            _add_timeline(
+                db, shipment.id, conv.id, conv.awb,
+                "rule_applied", "Emoji-only or unexpected script handled safely", {},
+            )
+            return reply_and_commit(render("ask_repeat", conv.language, tone=tone, awb=conv.awb, dates=_dates_str(now_fn)))
+
         # Update language from customer text (respecting brand allowed_languages)
         conv.language = detect_language(
-            text,
+            raw_text,
             preferred_language=conv.language or shipment.preferred_language,
             allowed_languages=allowed_langs,
         )
@@ -568,12 +663,12 @@ async def handle_message(
         _add_timeline(
             db, shipment.id, conv.id, conv.awb,
             "message_in", "Customer message received",
-            {"state": conv.state, "language": lang, "length": len(text)},
+            {"state": conv.state, "language": lang, "length": len(raw_text)},
         )
 
         # Rules first (address text is parsed 100% locally!)
         rule = classify_with_rules(
-            text,
+            raw_text,
             state=conv.state,
             pending_action=conv.pending_action,
             now_fn=now_fn,
@@ -583,10 +678,11 @@ async def handle_message(
         confidence = rule.confidence
 
         # LLM fallback only for unclear NON-ADDRESS messages
+        llm_attempted_and_failed = False
         if rule.intent == "unclear" and rule.needs_llm:
             masker = _build_masker(conv, shipment)
             llm_res = await classify_with_llm(
-                text,
+                raw_text,
                 masker=masker,
                 state=conv.state,
                 reason_code=shipment.reason_code,
@@ -619,6 +715,13 @@ async def handle_message(
                     db, shipment.id, conv.id, conv.awb,
                     "llm_fallback", f"Gemini classified intent={llm_res.intent}",
                     {"intent": llm_res.intent, "confidence": llm_res.confidence},
+                )
+            else:
+                llm_attempted_and_failed = True
+                _add_timeline(
+                    db, shipment.id, conv.id, conv.awb,
+                    "llm_fallback", "LLM unavailable or low confidence; never guessing",
+                    {"confidence": llm_res.confidence if llm_res else None},
                 )
 
         _add_timeline(
@@ -945,7 +1048,11 @@ async def handle_message(
                 render("ask_missing_reattempt", lang, tone=tone, awb=conv.awb, dates=_dates_str(now_fn))
             )
 
-        # Fallback: unclear message without high-confidence LLM classification -> steer back politely
+        # Fallback: unclear message without high-confidence LLM classification -> ask to repeat (never guess)
+        if llm_attempted_and_failed:
+            return reply_and_commit(
+                render("ask_repeat", lang, tone=tone, awb=conv.awb, dates=_dates_str(now_fn))
+            )
         return reply_and_commit(
             render("redirect", lang, tone=tone, brand=shipment.brand, awb=conv.awb, dates=_dates_str(now_fn))
         )

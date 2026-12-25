@@ -206,6 +206,18 @@ _TEMPLATES: dict[str, dict[str, str]] = {
         "hi": "रिमाइंडर: कृपया अपने {brand} ऑर्डर ({awb}) के लिए जवाब दें ताकि पार्सल वापस न जाए। ऑप्ट-आउट के लिए STOP लिखें।",
         "ta": "நினைவூட்டல்: உங்கள் {brand} ஆர்டர் ({awb}) திரும்பச் செல்லாமல் இருக்க பதிலளிக்கவும். நிறுத்த STOP என அனுப்பவும்.",
     },
+    "ask_repeat": {
+        "en": "Sorry, I couldn't understand that clearly for {awb}. Could you please repeat whether you'd like to reschedule ({dates}), update the address, switch to prepaid, or cancel (RTO)?",
+        "hinglish": "Maaf kijiye, main {awb} ke liye aapka message samajh nahi paaya. Kripya dobara batayein: reschedule ({dates}), address update, prepaid, ya cancel (RTO)?",
+        "hi": "क्षमा करें, मैं {awb} के लिए आपका संदेश स्पष्ट रूप से समझ नहीं पाया। कृपया दोबारा बताएं: रीशेड्यूल ({dates}), पता अपडेट, प्रीपेड, या रद्द (RTO)?",
+        "ta": "மன்னிக்கவும், {awb} ஆர்டருக்கான உங்கள் செய்தி புரியவில்லை. தயவுசெய்து மீண்டும் தெரிவிக்கவும்: தேதி மாற்றம் ({dates}), முகவரி திருத்தம், ப்ரீபெய்ட், அல்லது ரத்து (RTO)?",
+    },
+    "delayed_handoff": {
+        "en": "Our delivery system is taking longer than expected for {awb}. I haven't confirmed any change yet — I've queued it safely and handed this to our ops team to follow up.",
+        "hinglish": "{awb} ke liye delivery system abhi slow hai. Maine abhi koi change confirm nahi kiya hai — request safely queue kar di hai aur ops team ko forward kar diya hai.",
+        "hi": "{awb} के लिए डिलीवरी सिस्टम अभी धीमा है। मैंने अभी कोई बदलाव पुष्टि नहीं किया है — अनुरोध सुरक्षित रूप से कतार में रखकर ऑप्स टीम को भेज दिया है।",
+        "ta": "{awb} ஆர்டருக்கான டெலிவரி அமைப்பு தற்போது தாமதமாக உள்ளது. எந்த மாற்றமும் இன்னும் உறுதிப்படுத்தப்படவில்லை — பாதுகாப்பாக பதிவு செய்து எங்கள் குழுவிற்கு அனுப்பியுள்ளேன்.",
+    },
 }
 
 

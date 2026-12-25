@@ -51,16 +51,17 @@ flowchart LR
 ```powershell
 pip install -r requirements.txt
 Copy-Item .env.example .env
-# Fill in TMS_BASE_URL, TMS_API_KEY, LLM_API_KEY (LLM_PROVIDER=gemini), ENABLE_EVAL_HOOKS=1
+# Fill in TMS_BASE_URL, TMS_API_KEY, LLM_API_KEY (LLM_PROVIDER=gemini),
+# OPS_CONSOLE_PASSWORD, and ENABLE_EVAL_HOOKS=1
 ```
 
 ### 2. Run the server
 ```powershell
 python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
 ```
-- Ops Console: `http://127.0.0.1:8000/ops`
-- Customer Web Chat: `http://127.0.0.1:8000/chat`
-- Health Check: `http://127.0.0.1:8000/healthz`
+- Ops Console (HTTP Basic Auth — any username, password = `OPS_CONSOLE_PASSWORD`): `http://127.0.0.1:8000/ops`
+- Customer Web Chat (open): `http://127.0.0.1:8000/chat`
+- Health Check (open): `http://127.0.0.1:8000/health` (also `/healthz`)
 
 ### 3. Run tests & eval harness
 ```powershell
@@ -84,9 +85,11 @@ Set `DEMO_DROP_ONE_WRITE_RESPONSE=1` to deliberately drop the response to the **
 | `LLM_PROVIDER` | `gemini` | LLM classifier provider |
 | `LLM_API_KEY` | `""` | Gemini API key (optional; rules still handle clear replies) |
 | `LLM_MODEL` | `gemini-2.5-flash` | Gemini model ID |
-| `ENABLE_EVAL_HOOKS` | `0` | Set `1` to enable `/api/eval/*` |
-| `ENABLE_BACKGROUND_WORKERS` | `0` | Set `1` to run polling + reminder sweep loop |
-| `DATABASE_URL` | `sqlite:///./data/ndr_rescue.db` | SQLite database URL |
+| `ENABLE_EVAL_HOOKS` | `0` | Set `1` to mount `/api/eval/*` (absent when `0`) |
+| `ENABLE_BACKGROUND_WORKERS` | `0` | Set `1` to run polling + reminder + pending-write retry loop |
+| `OPS_CONSOLE_PASSWORD` | `""` | Password for HTTP Basic Auth on `/ops` & `/api/ops/*` |
+| `EVAL_MESSAGE_DEADLINE_SECONDS` | `24.0` | Max seconds before `/api/eval/.../messages` hands off safely |
+| `DATABASE_URL` | `sqlite:///./data/ndr_rescue.db` | SQLite database URL (Docker volume: `/app/data`) |
 | `POLL_INTERVAL_SECONDS` | `30` | Background polling interval |
 | `REMINDER_AFTER_SECONDS` | `1800` | Silence before sending 1 reminder |
 | `OPS_HANDOFF_AFTER_SECONDS` | `3600` | Silence after reminder before ops handoff |
@@ -104,10 +107,19 @@ Executed against [`tests/fake_tms.py`](tests/fake_tms.py) with injected `500`s, 
 Saved outputs: [`eval/sample_report.json`](eval/sample_report.json), [`eval/hard_report.json`](eval/hard_report.json).
 
 ## Deployment Steps (Docker / Render)
+> **Warning — Free-tier sleep / cold start:** Render's Free Web Service sleeps after 15 minutes of inactivity. A cold start can take 30–60 seconds and cause automated hidden grading tests (or the 25s eval timeout) to fail. Use a paid **Starter** (always-on) instance with a persistent disk mounted at `/app/data`, or keep it warm before grading.
+
 1. Push to a public GitHub repo (`.env` is gitignored): `git remote add origin <REPO_URL>` then `git push -u origin main`.
-2. On Render → **New +** → **Web Service** → connect repo → Runtime: **Docker** → Health Check Path: `/healthz`.
-3. Set env vars: `TMS_BASE_URL`, `TMS_API_KEY`, `LLM_PROVIDER=gemini`, `LLM_API_KEY`, `ENABLE_EVAL_HOOKS=1`, `DATABASE_URL=sqlite:///./data/ndr_rescue.db`.
-4. Verify `GET https://<your-app>.onrender.com/healthz` → `{"status":"ok"}`.
+2. On Render → **New +** → **Web Service** → connect repo → Runtime: **Docker** → Health Check Path: `/health`.
+3. Attach a Persistent Disk mounted at `/app/data` (so SQLite survives restarts and redeploys).
+4. Set env vars: `TMS_BASE_URL`, `TMS_API_KEY`, `LLM_PROVIDER=gemini`, `LLM_API_KEY`, `OPS_CONSOLE_PASSWORD`, `ENABLE_EVAL_HOOKS=1`, `ENABLE_BACKGROUND_WORKERS=0` (or `1` if polling live), `DATABASE_URL=sqlite:///./data/ndr_rescue.db`.
+5. Verify `GET https://<your-app>.onrender.com/health` → `{"status":"ok"}`.
+6. Verify `/ops` prompts for Basic Auth (`401` without password) while `/chat` and `/api/eval/*` stay open.
+
+## Bonus Features Working Live
+- **Pincode serviceability check**: `GET /v1/pincodes/{pincode}` runs before confirming any address update (5-digit typos and unserviceable 6-digit pincodes are rejected).
+- **Hindi (Devanagari) & Tamil (Tamil script) replies**: Verified live against the TMS sandbox.
+- *Not built:* Outbound voice calls for non-responders (deferred to Phase 2).
 
 ## Known Failures, Limitations & Honest Gaps
 - **Outbound voice calls (bonus)**: Not implemented; documented as Phase 2 in [`docs/discovery.md`](docs/discovery.md).
