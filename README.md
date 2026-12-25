@@ -1,0 +1,119 @@
+# Dellivery NDR Rescue
+
+AI agent that reaches customers after a failed COD delivery attempt, resolves the issue on chat in **English, Hinglish, Hindi (Devanagari), or Tamil (Tamil script)**, and writes the confirmed outcome back to the Dellivery TMS **idempotently** without double-booking.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    TMS["Dellivery TMS API<br/>(30 rpm, 5xx, 429, lost write resp)"]
+    WH["POST /webhooks/tms<br/>(optional HMAC)"]
+    POLL["Background Poller<br/>(LOW priority, 50/page)"]
+    REM["Reminder Sweep<br/>(1x reminder -> ops handoff)"]
+    EVAL["POST /api/eval/conversations<br/>POST /api/eval/conversations/{id}/messages"]
+    CHAT["Customer Web Chat (/chat)"]
+    OPS["Ops Console (/ops)"]
+    ORCH["Orchestrator<br/>(1 lock/conv, confirm-before-write)"]
+    PII["PII Masker + Log Filter<br/>(local-only address parse)"]
+    RULES["Rules Engine<br/>(EN/Hinglish/HI/TA)"]
+    LLM["Gemini Classifier<br/>(strict JSON, unclear only)"]
+    TPL["Multilingual Templates<br/>+ Brand Config + No-Promise Guard"]
+    DB[("SQLite<br/>Shipments · Conversations · WriteAttempts<br/>OptedOutPhones · Timeline · LLMUsage")]
+
+    TMS -->|"ndr.created"| WH
+    POLL -->|"GET /v1/ndr"| TMS
+    WH --> ORCH
+    POLL --> ORCH
+    REM --> ORCH
+    EVAL --> ORCH
+    CHAT --> ORCH
+    OPS <--> DB
+    OPS -->|"takeover / reply"| ORCH
+    ORCH --> PII --> RULES
+    RULES -->|"unclear non-address only"| LLM
+    ORCH --> TPL
+    ORCH <--> DB
+    ORCH -->|"HIGH priority + Idempotency-Key"| TMS
+```
+
+## Key Safety & Reliability Guarantees
+- **Idempotent writes**: Every mutating TMS write persists a `WriteAttempt` row with `sha256(tenant_id:ndr_id:action:canonical_json)` **before** sending. Retries after `5xx`/timeouts/lost responses reuse the exact same `Idempotency-Key`. If a write remains ambiguous after retries, the agent verifies via `GET /v1/shipments/{awb}` before claiming success (otherwise hands off to ops).
+- **Double-reattempt sandbox finding**: Live sandbox testing confirmed a second `POST /v1/shipments/{awb}/reattempt` with a *different* `Idempotency-Key` appends a second `REATTEMPT_SCHEDULED` entry to the shipment timeline. Post-booking reschedule changes are therefore handed to ops instead of risking double-booking.
+- **30 req/min per-key priority limiter**: Sliding-window limiter isolated per API key hash. Customer writes/pincode checks (`HIGH`) strictly preempt background NDR polling (`LOW`). Honours `429` + `Retry-After` (seconds and HTTP-date).
+- **PII masking & local address parsing**: Name, phone, address, and pincode are masked before any Gemini call and scrubbed globally by `PIILogFilter`. Addresses are parsed 100% locally and never sent to the LLM.
+- **Opt-out vs abuse**: `STOP` (and paraphrased opt-out requests across EN/HI/Hinglish/TA) calls `/opt-out` immediately, stores the SHA-256 hashed phone for cross-shipment suppression, confirms once, and silences all future replies/reminders. Insults containing `"stop"` (e.g., `"stop wasting my time"`) close politely with ops contact and perform **no** TMS write.
+- **No false promises**: Outbound guardrail rejects promises of refunds, discounts, cashback, or free delivery across agent templates and manual ops replies.
+- **Per-brand config**: [`config/brands.json`](config/brands.json) configures `tone` (`friendly` | `formal` | `concise`), `allowed_actions`, and `languages` per brand; editable via `PUT /api/ops/brands/{brand}`.
+
+## Quickstart
+
+### 1. Install & configure
+```powershell
+pip install -r requirements.txt
+Copy-Item .env.example .env
+# Fill in TMS_BASE_URL, TMS_API_KEY, LLM_API_KEY (LLM_PROVIDER=gemini), ENABLE_EVAL_HOOKS=1
+```
+
+### 2. Run the server
+```powershell
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
+```
+- Ops Console: `http://127.0.0.1:8000/ops`
+- Customer Web Chat: `http://127.0.0.1:8000/chat`
+- Health Check: `http://127.0.0.1:8000/healthz`
+
+### 3. Run tests & eval harness
+```powershell
+python -m pytest -v
+python eval/run.py --dataset eval/sample_conversations.jsonl --faults all --save eval/sample_report.json
+python eval/run.py --dataset eval/hard_cases.jsonl --faults all --save eval/hard_report.json
+```
+
+### 4. Lost-response idempotency demo flag
+Set `DEMO_DROP_ONE_WRITE_RESPONSE=1` to deliberately drop the response to the **first** successful TMS write once (after sending it). `TMSClient` retries with the identical `Idempotency-Key` and produces **exactly one booking** (verified by `tests/test_brands_and_demo.py`).
+
+## Test Hooks Contract (enabled by `ENABLE_EVAL_HOOKS=1`)
+- `POST /api/eval/conversations` `{"awb","tms_api_key"}` → `{"conversation_id","messages":[{"text"}]}` (uses the passed key and fetches one NDR via `?awb=`, never all pages).
+- `POST /api/eval/conversations/{id}/messages` `{"text"}` → `{"messages":[{"text"}]}` (returns only after all actions including TMS write-back finish).
+
+## Environment Variables
+| Variable | Default | Purpose |
+|---|---|---|
+| `TMS_BASE_URL` | `https://d2fx6o52qv8n2b.cloudfront.net` | TMS API base URL |
+| `TMS_API_KEY` | `""` | Default Bearer key for polling/demo |
+| `LLM_PROVIDER` | `gemini` | LLM classifier provider |
+| `LLM_API_KEY` | `""` | Gemini API key (optional; rules still handle clear replies) |
+| `LLM_MODEL` | `gemini-2.5-flash` | Gemini model ID |
+| `ENABLE_EVAL_HOOKS` | `0` | Set `1` to enable `/api/eval/*` |
+| `ENABLE_BACKGROUND_WORKERS` | `0` | Set `1` to run polling + reminder sweep loop |
+| `DATABASE_URL` | `sqlite:///./data/ndr_rescue.db` | SQLite database URL |
+| `POLL_INTERVAL_SECONDS` | `30` | Background polling interval |
+| `REMINDER_AFTER_SECONDS` | `1800` | Silence before sending 1 reminder |
+| `OPS_HANDOFF_AFTER_SECONDS` | `3600` | Silence after reminder before ops handoff |
+| `WEBHOOK_SECRET` | `""` | Optional HMAC-SHA256 secret for `X-Signature` |
+| `DEMO_DROP_ONE_WRITE_RESPONSE` | `0` | Set `1` to drop 1st write response once |
+
+## Verified Eval Results (Final TMS State, `--faults all`)
+Executed against [`tests/fake_tms.py`](tests/fake_tms.py) with injected `500`s, `429`s, and dropped write responses on the first write per AWB:
+
+| Dataset | Overall | `en` | `hinglish` | `hi` | `ta` | Faults Injected | Duplicates | Missing Keys | LLM Cost / Rescue |
+|---|---|---|---|---|---|---|---|---|---|
+| `eval/sample_conversations.jsonl` (300) | **300/300 (100.0%)** | 94/94 | 88/88 | 69/69 | 49/49 | `500s=132`, `429s=97`, `lost=224`, `deduped=224` | **0** | **0** | ₹0.0000 (rules handled all 300) |
+| `eval/hard_cases.jsonl` (48) | **48/48 (100.0%)** | 30/30 | 10/10 | 4/4 | 4/4 | `500s=18`, `429s=15`, `lost=25`, `deduped=25` | **0** | **0** | ₹0.0000 (rules handled all 48) |
+
+Saved outputs: [`eval/sample_report.json`](eval/sample_report.json), [`eval/hard_report.json`](eval/hard_report.json).
+
+## Deployment Steps (Docker / Render)
+1. Push to a public GitHub repo (`.env` is gitignored): `git remote add origin <REPO_URL>` then `git push -u origin main`.
+2. On Render → **New +** → **Web Service** → connect repo → Runtime: **Docker** → Health Check Path: `/healthz`.
+3. Set env vars: `TMS_BASE_URL`, `TMS_API_KEY`, `LLM_PROVIDER=gemini`, `LLM_API_KEY`, `ENABLE_EVAL_HOOKS=1`, `DATABASE_URL=sqlite:///./data/ndr_rescue.db`.
+4. Verify `GET https://<your-app>.onrender.com/healthz` → `{"status":"ok"}`.
+
+## Known Failures, Limitations & Honest Gaps
+- **Outbound voice calls (bonus)**: Not implemented; documented as Phase 2 in [`docs/discovery.md`](docs/discovery.md).
+- **Eval API key persistence**: Eval `tms_api_key` values passed to `/api/eval/conversations` are kept only in memory (never written to SQLite), so a process restart mid-conversation would require re-starting that eval conversation.
+- **SQLite single-service pilot**: Fine for pilot & eval; migrate to Postgres before scaling to 2,000 concurrent brands.
+- **Local `docker build`**: Not executed in this environment (`docker` is not installed on `PATH`).
+- **Interactive Chrome browser QA**: Browser subagent could not connect (Chrome remote debugging disabled); `/ops` and `/chat` were verified via `pytest` and live HTTP smoke checks.
+- **Live Gemini `--use-llm` eval**: Not executed against the paid Gemini endpoint; Gemini JSON parsing, header auth, PII masking, INR cost logging, and LLM-down fallback were verified with `httpx.MockTransport` in `pytest`.
+- **Public URL redeploy**: No GitHub remote or deployed URL is configured in this workspace yet; 5 live conversations were executed against the real TMS sandbox via the local FastAPI `/api/eval/*` endpoints.

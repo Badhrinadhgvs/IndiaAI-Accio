@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Dellivery NDR Rescue — Ops Console</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-brand"><span class="dot"></span> Dellivery NDR Rescue — Ops Console</div>
+    <nav class="topbar-nav">
+      <button id="btnSeed" class="btn" type="button">Seed Demo NDRs</button>
+      <a href="/chat">Customer Chat</a>
+      <a href="/ops">Ops Console</a>
+    </nav>
+  </header>
+
+  <section class="kpi-strip" id="kpiStrip">
+    <div class="kpi"><div class="kpi-label">Contacted</div><div class="kpi-val" id="kContacted">0</div></div>
+    <div class="kpi"><div class="kpi-label">Resolved</div><div class="kpi-val" id="kResolved">0</div></div>
+    <div class="kpi"><div class="kpi-label">Rescued %</div><div class="kpi-val accent" id="kRescuedPct">0%</div></div>
+    <div class="kpi"><div class="kpi-label">Median TTR</div><div class="kpi-val" id="kMedianTTR">0s</div></div>
+    <div class="kpi"><div class="kpi-label">Handed to Ops</div><div class="kpi-val" id="kHandoff">0</div></div>
+    <div class="kpi"><div class="kpi-label">Opt-outs</div><div class="kpi-val" id="kOptOuts">0</div></div>
+    <div class="kpi"><div class="kpi-label">INR Cost / Rescue</div><div class="kpi-val" id="kCost">₹0.00</div></div>
+  </section>
+
+  <section class="filters">
+    <input id="fSearch" type="search" placeholder="Search AWB, brand, city..." />
+    <select id="fState">
+      <option value="">All states</option>
+      <option value="active">active</option>
+      <option value="awaiting_confirmation">awaiting_confirmation</option>
+      <option value="awaiting_pincode">awaiting_pincode</option>
+      <option value="resolved">resolved</option>
+      <option value="handed_to_ops">handed_to_ops</option>
+      <option value="opted_out">opted_out</option>
+      <option value="closed_abuse">closed_abuse</option>
+    </select>
+    <select id="fBrand"><option value="">All brands</option></select>
+    <select id="fLang">
+      <option value="">All languages</option>
+      <option value="en">en</option>
+      <option value="hinglish">hinglish</option>
+      <option value="hi">hi</option>
+      <option value="ta">ta</option>
+    </select>
+    <select id="fReason">
+      <option value="">All reasons</option>
+      <option value="CUSTOMER_NOT_REACHABLE">CUSTOMER_NOT_REACHABLE</option>
+      <option value="ADDRESS_ISSUE">ADDRESS_ISSUE</option>
+      <option value="COD_NOT_READY">COD_NOT_READY</option>
+      <option value="FUTURE_DELIVERY_REQUESTED">FUTURE_DELIVERY_REQUESTED</option>
+      <option value="CUSTOMER_REFUSED">CUSTOMER_REFUSED</option>
+    </select>
+    <label><input id="fTakeover" type="checkbox" /> Takeover only</label>
+    <button id="btnRefresh" class="btn" type="button">Refresh</button>
+  </section>
+
+  <main class="ops-grid">
+    <section class="pane">
+      <div class="pane-header"><span>Live NDR List</span><span id="listCount" class="badge">0</span></div>
+      <div id="convList"><div class="empty-state">No conversations yet. Click "Seed Demo NDRs" or start a chat.</div></div>
+    </section>
+
+    <section class="pane">
+      <div class="pane-header">
+        <span id="detailHeader">Select a conversation</span>
+        <div style="display:flex;gap:6px;">
+          <button id="btnTakeover" class="btn btn-warn" type="button" style="display:none;">Take Over</button>
+          <button id="btnRelease" class="btn btn-primary" type="button" style="display:none;">Release to Bot</button>
+        </div>
+      </div>
+      <div id="opsError" class="error-banner"></div>
+      <div id="detailMessages" class="messages-area"><div class="empty-state">Choose a shipment from the list to view chat and take over.</div></div>
+      <form id="opsReplyForm" class="ops-reply-bar">
+        <input id="opsReplyInput" type="text" placeholder="Manual ops reply (pauses agent; no refund/discount promises)..." />
+        <button class="btn btn-primary" type="submit">Send</button>
+      </form>
+    </section>
+
+    <section class="pane">
+      <div class="pane-header"><span>Decision Trace Timeline</span><span id="traceCost" class="badge">₹0.00</span></div>
+      <div id="traceList" class="trace-list"><div class="empty-state">message &gt; intent &gt; rule &gt; TMS call &gt; result</div></div>
+      <div class="writes-box">
+        <strong>TMS Write Attempts</strong>
+        <div id="writesArea"><span style="color:var(--muted);">None yet.</span></div>
+      </div>
+    </section>
+  </main>
+  <script src="/static/ops.js"></script>
+</body>
+</html>

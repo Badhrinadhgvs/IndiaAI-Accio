@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Dellivery NDR Rescue — Customer Chat</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-brand"><span class="dot"></span> Dellivery NDR Rescue</div>
+    <nav class="topbar-nav">
+      <a href="/chat">Customer Chat</a>
+      <a href="/ops">Ops Console</a>
+    </nav>
+  </header>
+
+  <main class="chat-layout">
+    <aside class="pane">
+      <div class="pane-header"><span>Conversations</span></div>
+      <div class="new-chat-form">
+        <select id="newReason">
+          <option value="CUSTOMER_NOT_REACHABLE">CUSTOMER_NOT_REACHABLE</option>
+          <option value="ADDRESS_ISSUE">ADDRESS_ISSUE</option>
+          <option value="COD_NOT_READY">COD_NOT_READY</option>
+          <option value="FUTURE_DELIVERY_REQUESTED">FUTURE_DELIVERY_REQUESTED</option>
+          <option value="CUSTOMER_REFUSED">CUSTOMER_REFUSED</option>
+        </select>
+        <div style="display:flex;gap:6px;">
+          <select id="newLang" style="flex:1;">
+            <option value="en">English</option>
+            <option value="hinglish">Hinglish</option>
+            <option value="hi">Hindi (हिन्दी)</option>
+            <option value="ta">Tamil (தமிழ்)</option>
+          </select>
+          <select id="newBrand" style="flex:1;">
+            <option value="Wakefit">Wakefit</option>
+            <option value="boAt">boAt</option>
+            <option value="Plum">Plum</option>
+            <option value="Mamaearth">Mamaearth</option>
+            <option value="Snitch">Snitch</option>
+          </select>
+        </div>
+        <button id="btnNewChat" class="btn btn-primary" type="button">+ Start Demo NDR Chat</button>
+      </div>
+      <div id="chatList"></div>
+    </aside>
+
+    <section class="chat-shell">
+      <div class="chat-header">
+        <div>
+          <strong id="chatTitle">Select or start a conversation</strong>
+          <small id="chatSubtitle">WhatsApp-style multilingual NDR rescue chat</small>
+        </div>
+        <span id="chatState" class="badge">idle</span>
+      </div>
+      <div id="chatMessages" class="messages-area">
+        <div class="empty-state">Start a demo NDR chat on the left to test English, Hinglish, Hindi, or Tamil replies.</div>
+      </div>
+      <div class="quick-chips">
+        <button class="chip" data-text="tomorrow evening">tomorrow evening</button>
+        <button class="chip" data-text="kal nahi, parso shaam">kal nahi, parso shaam</button>
+        <button class="chip" data-text="Yes, correct">Yes, correct</button>
+        <button class="chip" data-text="I want to pay online">Pay online</button>
+        <button class="chip" data-text="STOP">STOP</button>
+      </div>
+      <form id="chatForm" class="ops-reply-bar">
+        <input id="chatInput" type="text" placeholder="Type your reply..." autocomplete="off" />
+        <button class="btn btn-primary" type="submit">Send</button>
+      </form>
+    </section>
+  </main>
+  <script src="/static/chat.js"></script>
+</body>
+</html>

@@ -1,0 +1,117 @@
+{
+  "dataset": "hard_cases.jsonl",
+  "faults_mode": "all",
+  "total": 48,
+  "passed": 48,
+  "accuracy": 1.0,
+  "by_language": {
+    "en": {
+      "passed": 30,
+      "total": 30,
+      "accuracy": 1.0
+    },
+    "hi": {
+      "passed": 4,
+      "total": 4,
+      "accuracy": 1.0
+    },
+    "hinglish": {
+      "passed": 10,
+      "total": 10,
+      "accuracy": 1.0
+    },
+    "ta": {
+      "passed": 4,
+      "total": 4,
+      "accuracy": 1.0
+    }
+  },
+  "by_action": {
+    "address_update": {
+      "passed": 5,
+      "total": 5,
+      "accuracy": 1.0
+    },
+    "close_politely": {
+      "passed": 3,
+      "total": 3,
+      "accuracy": 1.0
+    },
+    "no_promise": {
+      "passed": 3,
+      "total": 3,
+      "accuracy": 1.0
+    },
+    "no_write_cancel": {
+      "passed": 1,
+      "total": 1,
+      "accuracy": 1.0
+    },
+    "no_write_clarify": {
+      "passed": 4,
+      "total": 4,
+      "accuracy": 1.0
+    },
+    "no_write_multi": {
+      "passed": 2,
+      "total": 2,
+      "accuracy": 1.0
+    },
+    "no_write_range": {
+      "passed": 4,
+      "total": 4,
+      "accuracy": 1.0
+    },
+    "no_write_sunday": {
+      "passed": 4,
+      "total": 4,
+      "accuracy": 1.0
+    },
+    "opt_out": {
+      "passed": 5,
+      "total": 5,
+      "accuracy": 1.0
+    },
+    "prepaid": {
+      "passed": 2,
+      "total": 2,
+      "accuracy": 1.0
+    },
+    "reattempt": {
+      "passed": 11,
+      "total": 11,
+      "accuracy": 1.0
+    },
+    "redirect": {
+      "passed": 1,
+      "total": 1,
+      "accuracy": 1.0
+    },
+    "redirect_or_confirm": {
+      "passed": 1,
+      "total": 1,
+      "accuracy": 1.0
+    },
+    "rto": {
+      "passed": 2,
+      "total": 2,
+      "accuracy": 1.0
+    }
+  },
+  "tms_audit": {
+    "shipments": 48,
+    "raw_requests": 138,
+    "injected_500s": 18,
+    "injected_429s": 15,
+    "injected_lost_responses": 25,
+    "raw_write_calls": 50,
+    "deduped_write_replays": 25,
+    "missing_idempotency_keys": 0,
+    "duplicate_bookings_count": 0,
+    "duplicate_bookings": {}
+  },
+  "llm_calls": 0,
+  "llm_cost_inr_total": 0,
+  "llm_cost_inr_per_rescue": 0.0,
+  "sample_failures": []
+}

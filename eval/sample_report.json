@@ -1,0 +1,92 @@
+{
+  "dataset": "sample_conversations.jsonl",
+  "faults_mode": "all",
+  "total": 300,
+  "passed": 300,
+  "accuracy": 1.0,
+  "by_language": {
+    "en": {
+      "passed": 94,
+      "total": 94,
+      "accuracy": 1.0
+    },
+    "hi": {
+      "passed": 69,
+      "total": 69,
+      "accuracy": 1.0
+    },
+    "hinglish": {
+      "passed": 88,
+      "total": 88,
+      "accuracy": 1.0
+    },
+    "ta": {
+      "passed": 49,
+      "total": 49,
+      "accuracy": 1.0
+    }
+  },
+  "by_action": {
+    "address_update": {
+      "passed": 55,
+      "total": 55,
+      "accuracy": 1.0
+    },
+    "close_politely": {
+      "passed": 20,
+      "total": 20,
+      "accuracy": 1.0
+    },
+    "no_promise": {
+      "passed": 17,
+      "total": 17,
+      "accuracy": 1.0
+    },
+    "no_reply": {
+      "passed": 21,
+      "total": 21,
+      "accuracy": 1.0
+    },
+    "opt_out": {
+      "passed": 15,
+      "total": 15,
+      "accuracy": 1.0
+    },
+    "prepaid": {
+      "passed": 31,
+      "total": 31,
+      "accuracy": 1.0
+    },
+    "reattempt": {
+      "passed": 97,
+      "total": 97,
+      "accuracy": 1.0
+    },
+    "redirect": {
+      "passed": 18,
+      "total": 18,
+      "accuracy": 1.0
+    },
+    "rto": {
+      "passed": 26,
+      "total": 26,
+      "accuracy": 1.0
+    }
+  },
+  "tms_audit": {
+    "shipments": 300,
+    "raw_requests": 1032,
+    "injected_500s": 132,
+    "injected_429s": 97,
+    "injected_lost_responses": 224,
+    "raw_write_calls": 448,
+    "deduped_write_replays": 224,
+    "missing_idempotency_keys": 0,
+    "duplicate_bookings_count": 0,
+    "duplicate_bookings": {}
+  },
+  "llm_calls": 0,
+  "llm_cost_inr_total": 0,
+  "llm_cost_inr_per_rescue": 0.0,
+  "sample_failures": []
+}
