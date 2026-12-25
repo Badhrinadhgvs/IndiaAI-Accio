@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Dellivery NDR Rescue — FDE Field Brief</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-brand"><span class="dot"></span> Dellivery NDR Rescue</div>
+    <nav class="topbar-nav">
+      <a href="/chat">Customer Chat</a>
+      <a href="/ops">Ops Console</a>
+      <a href="/health">Health</a>
+    </nav>
+  </header>
+
+  <main class="fde-wrap">
+    <section class="fde-hero">
+      <div class="fde-eyebrow">AI Forward Deployed Engineer · 5-Day Pilot</div>
+      <h1>Save failed COD deliveries before they turn into RTO.</h1>
+      <p class="fde-lead">
+        Dellivery loses <strong>₹150–200 per RTO</strong> when ~18% of COD orders fail on the first attempt and manual desk calls reach only ~35%.
+        This single-service agent reaches customers in <strong>English, Hinglish, Hindi, and Tamil</strong>, confirms every decision, and writes back to a flaky TMS <strong>without double-booking</strong>.
+      </p>
+      <div class="fde-actions">
+        <a class="btn btn-primary" href="/ops">Open Ops Console (Protected)</a>
+        <a class="btn" href="/chat">Try Customer Web Chat</a>
+        <a class="btn" href="/health">Service Health</a>
+      </div>
+    </section>
+
+    <section class="fde-metrics">
+      <div class="fde-card">
+        <div class="fde-num accent">0</div>
+        <div class="fde-card-title">Duplicate Bookings</div>
+        <div class="fde-card-sub">Under injected 500s, 429s &amp; dropped write responses</div>
+      </div>
+      <div class="fde-card">
+        <div class="fde-num">300/300 · 48/48</div>
+        <div class="fde-card-title">Final TMS State Eval</div>
+        <div class="fde-card-sub">Sample &amp; hard adversarial suites (<code>--faults all</code>)</div>
+      </div>
+      <div class="fde-card">
+        <div class="fde-num accent">₹0.00</div>
+        <div class="fde-card-title">LLM Cost / Rescue</div>
+        <div class="fde-card-sub">Rules-first + <code>gemini-3.5-flash-lite</code> fallback (&lt; ₹10 cap)</div>
+      </div>
+      <div class="fde-card">
+        <div class="fde-num">4 Scripts</div>
+        <div class="fde-card-title">Multilingual Native</div>
+        <div class="fde-card-sub">English · Hinglish · हिन्दी · தமிழ்</div>
+      </div>
+    </section>
+
+    <section class="fde-panel">
+      <h2>FDE Field Notes: What We Found in the Real Sandbox</h2>
+      <p class="fde-sub">Built by probing the hosted mock TMS directly — not just happy-path unit tests.</p>
+      <div class="fde-table-wrap">
+        <table class="fde-table">
+          <thead>
+            <tr>
+              <th>Discovery</th>
+              <th>Evidence</th>
+              <th>Engineering Fix</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>2nd <code>/reattempt</code> can double-book</td>
+              <td>Different <code>Idempotency-Key</code> appended a 2nd <code>REATTEMPT_SCHEDULED</code> entry in live sandbox</td>
+              <td>Persist key before POST; hand all post-booking reschedule changes to ops</td>
+            </tr>
+            <tr>
+              <td>Prepaid returns <code>PREPAID_PENDING</code></td>
+              <td>Live <code>POST /payment-mode</code> response did not equal exact string <code>"PREPAID"</code></td>
+              <td>Verify <code>"PREPAID" in payment_mode.upper()</code> on ambiguous write recovery</td>
+            </tr>
+            <tr>
+              <td>Zero <code>"hinglish"</code> labels in feed</td>
+              <td>2,000 events in <code>ndr_events.jsonl</code> contain only <code>null</code>, <code>en</code>, <code>hi</code>, <code>ta</code></td>
+              <td>Detect language from customer text script &amp; cues first, overriding metadata</td>
+            </tr>
+            <tr>
+              <td><code>31%</code> RTO vs <code>18%</code> fail ambiguity</td>
+              <td>Brief mixes first-attempt fail rate with pilot brand RTO rate</td>
+              <td>Documented denominator check in <code>docs/discovery.md</code> for Week-1 Ops review</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="fde-panel">
+      <h2>Defense-in-Depth Safety Guarantees</h2>
+      <div class="fde-pills">
+        <span class="fde-pill">Local-only address parsing</span>
+        <span class="fde-pill">PII masked + global log filter</span>
+        <span class="fde-pill">Hashed cross-shipment STOP</span>
+        <span class="fde-pill">"stop wasting my time" ≠ opt-out</span>
+        <span class="fde-pill">Zero refund/discount promises</span>
+        <span class="fde-pill">30 rpm per-key priority limiter</span>
+        <span class="fde-pill">Crash-safe pending-write retry</span>
+        <span class="fde-pill">24s eval message deadline</span>
+        <span class="fde-pill">Ops console Basic Auth</span>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

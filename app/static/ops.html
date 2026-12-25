@@ -16,6 +16,16 @@
     </nav>
   </header>
 
+  <details class="reviewer-strip">
+    <summary>▸ 60-second reviewer tour: click Seed Demo NDRs → pick a row → inspect Decision Trace &amp; Take Over</summary>
+    <ol>
+      <li>Click <strong>Seed Demo NDRs</strong> to load 5 multilingual scenarios (offline, zero real TMS writes).</li>
+      <li>Filter live by brand, language (<code>en</code>/<code>hinglish</code>/<code>hi</code>/<code>ta</code>), reason code, state, or takeover.</li>
+      <li>Inspect the right-hand <strong>Decision Trace Timeline</strong> (<code>message &gt; intent &gt; rule/LLM &gt; Idempotency-Key &gt; TMS result</code> and <code>pending write</code> badge).</li>
+      <li>Click <strong>Take Over</strong>, try sending <code>We will give 20% off</code> (blocked by no-promise guardrail), then send a normal reply and <strong>Release to Bot</strong>.</li>
+    </ol>
+  </details>
+
   <section class="kpi-strip" id="kpiStrip">
     <div class="kpi"><div class="kpi-label">Contacted</div><div class="kpi-val" id="kContacted">0</div></div>
     <div class="kpi"><div class="kpi-label">Resolved</div><div class="kpi-val" id="kResolved">0</div></div>

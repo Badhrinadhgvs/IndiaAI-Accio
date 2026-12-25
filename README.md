@@ -2,6 +2,15 @@
 
 AI agent that reaches customers after a failed COD delivery attempt, resolves the issue on chat in **English, Hinglish, Hindi (Devanagari), or Tamil (Tamil script)**, and writes the confirmed outcome back to the Dellivery TMS **idempotently** without double-booking.
 
+## FDE Field Notes: What Broke in the Real Sandbox (and How We Fixed It)
+| Discovery | Evidence | Engineering Fix |
+|---|---|---|
+| 2nd `POST /reattempt` can double-book | A different `Idempotency-Key` appended a 2nd `REATTEMPT_SCHEDULED` timeline entry on live sandbox | Persist `Idempotency-Key` before POST; hand all post-booking reschedule changes to ops |
+| Prepaid returns `PREPAID_PENDING` | Live `POST /payment-mode` did not return exact string `"PREPAID"` | Verify `"PREPAID" in payment_mode.upper()` on ambiguous write recovery |
+| Zero `"hinglish"` labels in feed | All 2,000 events in `eval/ndr_events.jsonl` use only `null`, `en`, `hi`, `ta` | Always detect language from customer text script & cues first, overriding metadata |
+| `31%` RTO vs `18%` fail ambiguity | Client brief mixes first-attempt fail rate with pilot brand RTO rate | Documented denominator question in `docs/discovery.md` for Week-1 Ops alignment |
+| `gemini-2.5-flash` deprecation | Retired model IDs risk 404/routing drift | Switched default to `gemini-3.5-flash-lite`, verified live with `x-goog-api-key` |
+
 ## Architecture
 
 ```mermaid

@@ -49,18 +49,12 @@ def create_app() -> FastAPI:
     if STATIC_DIR.exists():
         application.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
-    @application.get("/", response_class=HTMLResponse)
-    async def landing() -> str:
-        return (
-            "<!doctype html><html><head><meta charset='utf-8'><title>Dellivery NDR Rescue</title>"
-            "<link rel='stylesheet' href='/static/styles.css'></head>"
-            "<body><main class='landing'><h1>Dellivery NDR Rescue</h1>"
-            "<p>Multilingual COD failed-delivery rescue agent with idempotent TMS write-back, safety guardrails, and live ops desk.</p>"
-            "<div class='landing-actions'>"
-            "<a class='btn btn-primary' href='/ops'>Open Ops Console</a>"
-            "<a class='btn' href='/chat'>Open Customer Web Chat</a>"
-            "</div></main></body></html>"
-        )
+    @application.get("/")
+    async def landing():
+        index_path = STATIC_DIR / "index.html"
+        if index_path.exists():
+            return FileResponse(index_path)
+        return HTMLResponse("<h1>Dellivery NDR Rescue</h1><a href='/ops'>Ops</a> · <a href='/chat'>Chat</a>")
 
     @application.get("/chat")
     async def chat_page():
